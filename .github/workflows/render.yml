@@ -1,0 +1,45 @@
+name: Render 2.5D - Sekolah Nyamuk Pemalu v2 49s (@fakta_planet)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg, Fonts, Three.js & Headless Chromium
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core libgl1 libegl1
+          cd web && npm install && cd ..
+          python3 -m pip install playwright
+          python3 -m playwright install chromium --with-deps
+
+      - name: Render 49.0s 2.5D Cartoon (10 camera angles)
+        run: |
+          CHROME=$(python3 -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()")
+          CHROME="$CHROME" node cartoon/make.mjs my-short/scene.js my-short/out/raw.mp4
+          ls -lh my-short/out/
+
+      - name: Mix Audio + Burn Clean Short SRT Subtitles + @fakta_planet Watermark
+        run: |
+          ffmpeg -y -i my-short/out/raw.mp4 -i my-short/vo_master.wav -map 0:v:0 -map 1:a:0 -vf "subtitles=my-short/subs.srt:force_style='FontName=DejaVu Sans,FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2,Shadow=1,Alignment=2,MarginV=48',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='@fakta_planet':fontsize=36:fontcolor=white@0.55:shadowcolor=black@0.45:shadowx=2:shadowy=2:x=(w-text_w)/2:y=72" -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -c:a aac -b:a 256k -shortest -movflags +faststart my-short/out/nyamuk-pemalu-v2-49s.mp4
+          ls -lh my-short/out/nyamuk-pemalu-v2-49s.mp4
+
+      - name: Upload MP4 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyamuk-pemalu-v2-49s
+          path: my-short/out/nyamuk-pemalu-v2-49s.mp4
